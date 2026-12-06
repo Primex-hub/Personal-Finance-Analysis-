@@ -1,3 +1,13 @@
+-- Personal Finance Analysis - SQL queries
+-- Dataset: data/raw/personal_finance.csv (75,000 synthetic transactions, 5,000 users,
+-- dates 2021-01-01 to 2024-01-01). Author: Primex-hub | License: MIT
+--
+-- How to run:
+--   1) Create the database/table below.
+--   2) Set LOAD DATA INFILE to the absolute path of data/raw/personal_finance.csv.
+--   3) Run the queries top to bottom.
+--
+-- NOTE: data is synthetic (see data/README.md); results demonstrate method only.
 CREATE DATABASE personal_finance_db;
 USE personal_finance_db;
 CREATE TABLE transactions (
@@ -16,11 +26,11 @@ CREATE TABLE transactions (
     budget_category VARCHAR(100),
     notes VARCHAR(255)
 );
-LOAD DATA INFILE 'C:/ProgramData/MySQL/MySQL Server 8.0/Uploads/personal_finance.csv'
+LOAD DATA INFILE '/absolute/path/to/data/raw/personal_finance.csv'
 INTO TABLE transactions
 FIELDS TERMINATED BY ','
 IGNORE 1 ROWS;
-# Total Income vs Total Expense Per User (Net Position)
+-- Total Income vs Total Expense Per User (Net Position)
 SELECT
     user_id,
     SUM(CASE
@@ -43,7 +53,7 @@ SELECT
 FROM transactions
 GROUP BY user_id
 ORDER BY net_position DESC;
-# Average Monthly Spending By Category
+-- Average Monthly Spending By Category
 SELECT
     year,
     month,
@@ -53,7 +63,7 @@ FROM transactions
 WHERE transaction_type = 'Expense'
 GROUP BY year, month, category
 ORDER BY year, month;
-# Users With Savings Rate Above 20%       Savings Rate = Savings ÷ Income
+-- Users With Savings Rate Above 20%       Savings Rate = Savings ÷ Income
 SELECT
     user_id,
 
@@ -82,7 +92,7 @@ SELECT
 FROM transactions
 GROUP BY user_id
 HAVING savings_rate_pct > 20;
-# Top Spending Category Per Month (Window Function)
+-- Top Spending Category Per Month (Window Function)
 WITH category_spending AS (
     SELECT
         year,
@@ -111,7 +121,7 @@ SELECT
 FROM ranked_categories
 WHERE rn = 1
 ORDER BY year, month;
-# Bank Popularity  ( Transaction count and volume by bank)
+-- Bank Popularity  ( Transaction count and volume by bank)
 SELECT
     bank,
     COUNT(*) AS transaction_count,
@@ -119,7 +129,7 @@ SELECT
 FROM transactions
 GROUP BY bank
 ORDER BY total_volume DESC;
-# Monthly Net Savings Rend
+-- Monthly Net Savings Rend
 SELECT
     year,
     month,
@@ -133,7 +143,7 @@ SELECT
 FROM transactions
 GROUP BY year, month
 ORDER BY year, month;
-# Users Who have Never Saved
+-- Users Who have Never Saved
 SELECT user_id
 FROM transactions
 GROUP BY user_id
@@ -144,7 +154,7 @@ HAVING SUM(
             ELSE 0
         END
     ) = 0;
-# Cumulative Spending Per User
+-- Cumulative Spending Per User
 SELECT
     user_id,
     transaction_date,
@@ -158,7 +168,7 @@ SELECT
 FROM transactions
 WHERE transaction_type = 'Expense'
 ORDER BY user_id, transaction_date;
-# Month With Highest Average Expense Per User
+-- Month With Highest Average Expense Per User
 SELECT
     year,
     month,
@@ -168,7 +178,7 @@ WHERE transaction_type = 'Expense'
 GROUP BY year, month
 ORDER BY avg_expense DESC
 LIMIT 1;
-# CTE: Top 10% Of Spenders
+-- CTE: Top 10% Of Spenders
 WITH user_spending AS (
     SELECT
         user_id,
@@ -199,3 +209,19 @@ ORDER BY total_spent DESC;
 SELECT COUNT(DISTINCT transaction_id)
 FROM transactions;
 SELECT COUNT(*) FROM transactions;
+
+-- Net savings rate per user = (income - expenses) / income * 100
+-- Note: this dataset records a "Savings" EXPENSE category too; that category is
+-- treated as spending here, so use this net measure as the canonical savings rate.
+SELECT
+    user_id,
+    SUM(CASE WHEN transaction_type = 'Income' THEN amount_ngn ELSE 0 END) AS total_income,
+    SUM(CASE WHEN transaction_type = 'Expense' THEN amount_ngn ELSE 0 END) AS total_expense,
+    ROUND(
+        100.0 * SUM(CASE WHEN transaction_type = 'Income' THEN amount_ngn ELSE -amount_ngn END)
+        / NULLIF(SUM(CASE WHEN transaction_type = 'Income' THEN amount_ngn ELSE 0 END), 0),
+        2
+    ) AS net_savings_rate_pct
+FROM transactions
+GROUP BY user_id
+ORDER BY net_savings_rate_pct DESC;

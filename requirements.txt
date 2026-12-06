@@ -1,0 +1,7 @@
+# Python dependencies for the Personal Finance notebook
+pandas
+numpy
+matplotlib
+seaborn
+openpyxl
+jupyter
